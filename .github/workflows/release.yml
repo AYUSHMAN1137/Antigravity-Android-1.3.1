@@ -1,0 +1,82 @@
+name: Build & Publish Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.3.1)"
+        required: true
+        default: "v1.3.1"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "value=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure release signing (from GitHub Secrets if present)
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > app/release.jks
+            cat <<EOF > keystore.properties
+          storeFile=release.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; release APK will be unsigned."
+          fi
+
+      - name: Run unit tests & build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:network:testDebugUnitTest :app:assembleRelease -Pkotlin.incremental=false --no-daemon --console=plain --max-workers=2
+
+      - name: Prepare release artifact & checksum
+        id: artifact
+        run: |
+          TAG="${{ steps.tag.outputs.value }}"
+          mkdir -p dist
+          APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APK_DST="dist/antigravity-${TAG}-release.apk"
+          cp "$APK_SRC" "$APK_DST"
+          SHA=$(sha256sum "$APK_DST" | awk '{print $1}')
+          BYTES=$(stat -c%s "$APK_DST")
+          echo "path=${APK_DST}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "bytes=${BYTES}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.value }}
+          name: "Antigravity for Android ${{ steps.tag.outputs.value }}"
+          body_path: Updates/RELEASE_${{ steps.tag.outputs.value }}.md
+          prerelease: false
+          files: |
+            ${{ steps.artifact.outputs.path }}
