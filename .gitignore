@@ -1,11 +1,15 @@
 # Gradle build outputs and caches
 .gradle/
+.kotlin/
 build/
 */build/
 *.iml
 .idea/
+.vscode/
 local.properties
 .DS_Store
+Thumbs.db
+*.hprof
 
 # Temporary scratch scripts & logs
 scratch/
@@ -22,6 +26,7 @@ captures/
 
 # Proprietary upstream binaries, web bundles, and packaged APKs
 *.apk
+*.aab
 dist/
 jetski-bundle.zip
 jetski-web.zip

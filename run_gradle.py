@@ -1,11 +1,34 @@
-import subprocess
 import os
+import shutil
+import subprocess
 import sys
 
+
+def resolve_java_home(current: str | None) -> str | None:
+    if current and os.path.isdir(current):
+        return current
+    java_exe = shutil.which('java')
+    if java_exe:
+        candidate = os.path.dirname(os.path.dirname(os.path.realpath(java_exe)))
+        if os.path.isdir(candidate):
+            return candidate
+    for base in (r'C:\Program Files\Eclipse Adoptium', r'C:\Program Files\Java'):
+        if os.path.isdir(base):
+            for entry in sorted(os.listdir(base), reverse=True):
+                full = os.path.join(base, entry)
+                if os.path.isdir(full):
+                    return full
+    return current
+
+
 env = os.environ.copy()
-env['JAVA_HOME'] = r'C:\Users\NEW0033\.jdk\jdk-17.0.13+11'
-env['ANDROID_HOME'] = os.path.expandvars(r'%LOCALAPPDATA%\Android\Sdk')
-env['PATH'] = env['JAVA_HOME'] + r'\bin;' + env.get('PATH', '')
+resolved_java = resolve_java_home(env.get('JAVA_HOME'))
+if resolved_java:
+    env['JAVA_HOME'] = resolved_java
+    env['PATH'] = os.path.join(resolved_java, 'bin') + os.pathsep + env.get('PATH', '')
+
+if not env.get('ANDROID_HOME') or not os.path.isdir(env['ANDROID_HOME']):
+    env['ANDROID_HOME'] = os.path.expandvars(r'%LOCALAPPDATA%\Android\Sdk')
 
 args = sys.argv[1:] if len(sys.argv) > 1 else [':core:network:testDebugUnitTest', '--tests', '*DesktopHubConnectionTest*', '--console=plain']
 

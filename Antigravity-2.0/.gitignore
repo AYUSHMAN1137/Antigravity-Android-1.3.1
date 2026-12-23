@@ -1,0 +1,35 @@
+# Gradle & Android Studio
+.gradle/
+.kotlin/
+build/
+*/build/
+*.iml
+.idea/
+.vscode/
+local.properties
+.DS_Store
+Thumbs.db
+*.hprof
+
+# Keystores & secrets
+*.jks
+*.keystore
+keystore.properties
+laptop-companion/bridge_config.json
+
+# Build artifacts & caches
+.cxx/
+captures/
+*.apk
+*.aab
+dist/
+*.log
+__pycache__/
+scratch/
+
+# Proprietary upstream binaries
+jetski-bundle.zip
+jetski-web.zip
+language_server
+language_server-*
+language_server.exe
